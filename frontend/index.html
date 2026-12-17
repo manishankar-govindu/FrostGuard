@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FrostGuard — Winter Sale &amp; Scam Link Checker</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <h1>FrostGuard</h1>
+      <p class="subtitle">Spot fake winter-sale links, phishing URLs, and gift-card scams before you click.</p>
+    </header>
+
+    <section class="card">
+      <form id="analyze-form">
+        <label for="scam-input" class="label">Paste a suspicious URL or message</label>
+        <textarea
+          id="scam-input"
+          name="input"
+          rows="4"
+          maxlength="2000"
+          placeholder="Example: http://flipkart-winter-90off.xyz/checkout or an urgent gift-card SMS..."
+          required
+        ></textarea>
+
+        <div class="controls">
+          <span id="char-count" class="char-count">0 / 2000</span>
+          <button id="analyze-btn" type="submit">Analyze Risk</button>
+        </div>
+      </form>
+
+      <div class="samples">
+        <span class="samples-label">Try a sample:</span>
+        <button type="button" class="sample-btn" data-sample="https://www.amazon.in/gp/goldbox">Official Link</button>
+        <button type="button" class="sample-btn" data-sample="http://flipkart-winter-90off.xyz/checkout">Fake Winter Sale</button>
+        <button type="button" class="sample-btn" data-sample="URGENT! You won a $250 Amazon gift card for Winter Fest. Redeem now: https://bit.ly/3xFakeGift">Gift-Card Scam</button>
+        <button type="button" class="sample-btn" data-sample="http://winterdeals-outlet.com/offers">Promo Link</button>
+      </div>
+    </section>
+
+    <section id="error-box" class="card error-box hidden" role="alert">
+      <p id="error-message"></p>
+    </section>
+
+    <section id="result-box" class="card result-box hidden" aria-live="polite">
+      <div class="verdict-row">
+        <span id="verdict-badge" class="badge"></span>
+        <span id="score-text" class="score-text"></span>
+      </div>
+
+      <p id="safety-tip" class="safety-tip"></p>
+      <p id="heuristic-note" class="heuristic-note"></p>
+
+      <div id="urls-section" class="detail-block hidden">
+        <h2>Extracted URLs (defanged)</h2>
+        <ul id="urls-list" class="urls-list"></ul>
+      </div>
+
+      <div id="flags-section" class="detail-block hidden">
+        <h2>Detected Red Flags</h2>
+        <ul id="flags-list" class="flags-list"></ul>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
