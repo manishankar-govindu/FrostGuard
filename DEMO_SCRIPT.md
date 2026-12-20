@@ -6,7 +6,7 @@
 - [ ] Open windows ready to show:
   1. Live FrostGuard site on LocalStack S3 (`http://frostguard-winter-2026.s3-website.localhost.localstack.cloud:4566`) in a private/incognito window (zoom 125%).
   2. PowerShell terminal ready for `docker ps` and the AWS CLI inspection commands.
-- [ ] After uploading the video to YouTube, run a **private-window test of the YouTube link** (`YOUTUBE_URL`) to verify it plays without sign-in.
+- [x] After uploading the video to YouTube, run a **private-window test of the YouTube link** (`https://youtu.be/d0m3SPaKKrg`) to verify it plays without sign-in.
 
 ---
 

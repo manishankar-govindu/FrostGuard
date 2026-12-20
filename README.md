@@ -12,7 +12,7 @@ Real-AWS deployment was blocked by account verification (`SubscriptionRequiredEx
 
 - **Local S3 Website (requires LocalStack running):** `http://frostguard-winter-2026.s3-website.localhost.localstack.cloud:4566`
 - **Local API Gateway Endpoint (stage `prod`):** `http://localhost:4566/restapis/<api-id>/prod/_user_request_/analyze`
-- **Demo Video:** `YOUTUBE_URL`
+- **Demo Video:** https://youtu.be/d0m3SPaKKrg
 
 ## Built With
 

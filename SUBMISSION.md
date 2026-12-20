@@ -12,7 +12,7 @@ Real-AWS deployment was blocked by account verification (`SubscriptionRequiredEx
 ## Local AWS Emulation (LocalStack)
 - **Local S3 Website:** `http://frostguard-winter-2026.s3-website.localhost.localstack.cloud:4566`
 - **Local API Gateway Endpoint (REST API v1, stage `prod`):** `http://localhost:4566/restapis/<api-id>/prod/_user_request_/analyze`
-- **Demo Video:** `YOUTUBE_URL`
+- **Demo Video:** https://youtu.be/d0m3SPaKKrg
 
 ## Description
 Every winter shopping season, shoppers are flooded with fake flash-sale links, lookalike brand domains, and urgent gift-card scam messages across SMS, WhatsApp, and social feeds. Many people click before checking because enterprise threat tools are slow, technical, or locked behind paid plans.
