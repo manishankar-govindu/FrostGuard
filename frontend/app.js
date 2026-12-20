@@ -1,5 +1,5 @@
 // Replace with your Amazon API Gateway HTTP API Invoke URL before uploading to S3.
-const API_URL = "https://YOUR_API_ID.execute-api.YOUR_REGION.amazonaws.com/analyze";
+const API_URL = "PASTE_API_URL_HERE/analyze";
 
 const form = document.getElementById("analyze-form");
 const inputEl = document.getElementById("scam-input");

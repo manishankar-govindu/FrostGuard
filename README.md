@@ -1,76 +1,140 @@
 # FrostGuard
 
-Lightweight, serverless winter-sale scam, phishing URL, and gift-card message analyzer built for **AWS Winter Hacks 2026** on AWS Free Tier.
+## Overview
+
+**FrostGuard** is a lightweight, serverless web tool built for **AWS Winter Hacks 2026** that helps shoppers spot fake winter-sale links, phishing URLs, and scam gift-card messages before they click or pay. Paste any suspicious URL or message into a simple single-page UI, and the backend evaluates rule-based URL and text heuristics to return a risk verdict (`Low Risk`, `Suspicious`, or `Dangerous`), a `0–100` score, specific red flags, defanged URLs, and an actionable safety tip.
+
+**AWS Services Used:**
+- **AWS Lambda** (Python 3.12 stdlib heuristic engine)
+- **Amazon API Gateway (HTTP API)** (`POST /analyze` with CORS and throttling)
+- **Amazon S3 (Static Website Hosting)** (HTML/CSS/JS frontend)
+- **Amazon CloudWatch Logs (default)** (logs only anonymized `verdict` and `score`)
+
+## Live Demo
+
+- **Web App:** `LIVE_SITE_URL`
+- **API Endpoint:** `API_URL`
+- **Demo Video:** `YOUTUBE_URL`
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    User["Shopper Browser"] -->|"Static HTML/CSS/JS"| S3["Amazon S3 (Static Website)"]
-    User -->|"POST /analyze (JSON)"| APIGW["Amazon API Gateway (HTTP API + CORS + Throttling)"]
-    APIGW -->|"Proxy Event v2"| Lambda["AWS Lambda (Python 3.12 stdlib)"]
-    Lambda -->|"Verdict + Score + Defanged URLs"| User
+    Browser["Shopper Browser"] -->|"GET static assets"| S3["Amazon S3 (Static Website)"]
+    Browser -->|"POST /analyze (JSON)"| APIGW["Amazon API Gateway (HTTP API)"]
+    APIGW -->|"Proxy Event v2"| Lambda["AWS Lambda (Python 3.12)"]
+    Lambda -->|"Verdict + Score only"| CW["Amazon CloudWatch Logs"]
 ```
 
-## Project Structure
+## How It Works
 
-```text
-frostguard/
-├── frontend/
-│   ├── index.html          # Single-page UI (maxlength=2000, sample buttons)
-│   ├── styles.css          # Responsive winter-themed styles
-│   └── app.js              # Fetch POST /analyze, textContent-only DOM updates
-├── backend/
-│   ├── lambda_function.py  # AWS Lambda handler (defensive .get(), privacy-safe logs)
-│   ├── detector.py         # URL extraction, exact/suffix domain checks, defanging, scoring
-│   ├── rules.py            # Regex patterns, brand allowlist, TLDs, shorteners, weights
-│   └── test_local.py       # Local unit tests (stdlib only)
-└── README.md
+FrostGuard extracts URLs from messages (or parses bare/scheme URLs directly), normalizes leetspeak (`0->o`, `1->l`, `3->e`) in non-official hostnames, runs exact-or-suffix domain checks (`host == d or host.endswith("." + d)`), and evaluates regex keyword rules across both message text and URL tokens.
+
+| Rule ID | Heuristic | Points |
+|---|---|---:|
+| `ip_address_host` | Raw IPv4/IPv6 address used as hostname | +35 |
+| `punycode_homograph` | Punycode (`xn--`) domain label | +35 |
+| `at_or_deep_subdomain` | `@` userinfo in URL or `> 5` non-`www` host labels | +25 |
+| `brand_spoof` | Brand keyword in non-official domain (with leetspeak normalization) | +25 |
+| `url_shortener` | Known URL shortener (`bit.ly`, `tinyurl.com`, `rb.gy`, `t.co`, `is.gd`, etc.) | +20 |
+| `suspicious_tld` | High-risk TLD (`.xyz`, `.top`, `.click`, `.loan`, `.buzz`, `.icu`, `.vip`, `.tk`, `.ml`, `.ga`, `.cf`, `.gq`) | +20 |
+| `hyphenated_deal_domain` | Non-official hyphenated domain with sale/deal terms | +15 |
+| `insecure_http` | Unencrypted `http://` scheme (not triggered on bare domains) | +15 |
+| `giftcard_lure` | `gift card` paired with lure word (`won`, `free`, `claim`, `redeem`, `winner`, `voucher`) | +25 |
+| `urgency_pressure` | Urgency/verification pressure (`urgent`, `act now`, `account suspended`, `confirm otp`, etc.) | +20 |
+| `winter_sale_lure` | Extreme discount/giveaway lure (`[789]0%? off`, `winter clearance`, `flash sale`, etc.) | +15 |
+
+**Risk Score Formula:** `min(100, sum(triggered_points))`
+- **`0–19`** → `Low Risk`
+- **`20–59`** → `Suspicious`
+- **`60–100`** → `Dangerous`
+
+## API Contract
+
+**Request:** `POST /analyze`
+```json
+{
+  "input": "URGENT! You won a $250 Amazon gift card for Winter Fest. Redeem now: https://bit.ly/3xFakeGift",
+  "input_type": "auto"
+}
 ```
 
-## Local Testing
-
-Run the local test suite before packaging:
-
-```bash
-python backend/test_local.py
+**Response (`200 OK`):**
+```json
+{
+  "verdict": "Dangerous",
+  "score": 65,
+  "detected_type": "message",
+  "extracted_urls": ["hxxps://bit[.]ly/3xFakeGift"],
+  "flags": [
+    { "id": "url_shortener", "label": "Uses a URL shortener that hides the final destination", "severity": "medium", "points": 20 },
+    { "id": "giftcard_lure", "label": "Gift card prize or claim lure detected", "severity": "high", "points": 25 },
+    { "id": "urgency_pressure", "label": "Urgency or account verification pressure detected", "severity": "medium", "points": 20 }
+  ],
+  "safety_tip": "High scam risk—do not click the link, share OTPs, or enter payment details.",
+  "disclaimer": "Heuristic check, not a guarantee.",
+  "analyzed_at": "2026-12-20T10:00:00Z"
+}
 ```
 
-## AWS Deployment Guide (Free Tier)
+**Errors:** `400 Bad Request` (`{"error": "..."}`) for non-JSON, non-string, blank, `>2000` character inputs, or invalid `input_type`; `500 Internal Server Error` returns a generic JSON error without stack traces.
 
-### 1. Package & Deploy AWS Lambda
-1. Zip the **contents** of `backend/` so `lambda_function.py`, `detector.py`, and `rules.py` sit at the **zip root** (do **not** nest inside a `backend/` folder), and **exclude** `test_local.py`:
-   ```powershell
-   Compress-Archive -Path backend\lambda_function.py, backend\detector.py, backend\rules.py -DestinationPath frostguard-lambda.zip -Force
-   ```
-2. Create a Lambda function (`FrostGuardAnalyzer`, **Python 3.12**, `x86_64`, default execution role).
-3. Upload `frostguard-lambda.zip` and verify:
-   - **Handler:** `lambda_function.lambda_handler`
-   - **Timeout:** `5 sec`
-   - **Memory:** `128 MB`
+## Test Cases
 
-### 2. Configure Amazon API Gateway (HTTP API)
-1. Create an **HTTP API** (`FrostGuardAPI`) with a Lambda integration pointing to `FrostGuardAnalyzer` (Payload format `2.0`).
-2. Add a single route: **`POST /analyze`** → `FrostGuardAnalyzer`. Do **not** add an `OPTIONS` route (HTTP API handles CORS preflight automatically).
-3. Under **Develop → CORS**, set:
-   - `Access-Control-Allow-Origin`: your **exact S3 website URL** (e.g. `http://frostguard-winter-2026.s3-website.ap-south-1.amazonaws.com` — use `http://` and **no trailing slash**)
-   - `Access-Control-Allow-Methods`: `POST`
-   - `Access-Control-Allow-Headers`: `Content-Type`
-4. Under **Protect → Throttling** on the `$default` stage, set route/stage throttling to **Rate: `5` requests/sec**, **Burst: `10`**.
-5. Copy the Invoke URL (`https://<api-id>.execute-api.<region>.amazonaws.com`).
+Run local unit tests (stdlib only):
+```powershell
+python backend\test_local.py
+```
 
-### 3. Host Frontend on Amazon S3
-1. Update `API_URL` in `frontend/app.js` to `<Invoke URL>/analyze`.
-2. Create an S3 bucket, uncheck *Block all public access*, enable **Static website hosting** (`index.html`), and attach a public `s3:GetObject` bucket policy for `arn:aws:s3:::<bucket-name>/*`.
-3. Upload `frontend/index.html`, `frontend/styles.css`, and `frontend/app.js` to the bucket root.
-4. Open the S3 **Bucket website endpoint** (`http://...`) and test.
+Run live endpoint smoke tests after deploying API Gateway:
+```powershell
+python smoke_test_live.py API_URL
+```
+
+| # | Input | Expected Verdict | Score |
+|---|---|---|---:|
+| 1 | `https://www.amazon.in/gp/goldbox` | `Low Risk` | 0 |
+| 2 | `Hey, I ordered the winter jacket from the official store, arrives Tuesday.` | `Low Risk` | 0 |
+| 3 | `http://flipkart-winter-90off.xyz/checkout` | `Dangerous` | 75 |
+| 4 | `URGENT! You won a $250 Amazon gift card for Winter Fest. Redeem now: https://bit.ly/3xFakeGift` | `Dangerous` | 65 |
+| 5 | `http://winterdeals-outlet.com/offers` | `Suspicious` | 30 |
+
+## Deploy Steps
+
+1. **Package & Deploy AWS Lambda**
+   - Run `.\build_zip.ps1` to generate `frostguard-lambda.zip` with `lambda_function.py`, `detector.py`, and `rules.py` at the zip root (excluding `test_local.py` and `__pycache__`).
+   - Create Lambda function `FrostGuardAnalyzer` (**Python 3.12**, `x86_64`), upload `frostguard-lambda.zip`, set Handler = `lambda_function.lambda_handler`, Timeout = `5s`, Memory = `128 MB`.
+2. **Create Amazon API Gateway (HTTP API)**
+   - Create an HTTP API integrated with `FrostGuardAnalyzer` (Payload format `2.0`).
+   - Add route `POST /analyze` (do **not** add an `OPTIONS` route).
+   - Under **$default** stage throttling, set **Rate: `5`** req/sec and **Burst: `10`**.
+   - Copy the Invoke URL (`API_URL`).
+3. **Host Frontend on Amazon S3**
+   - Replace `PASTE_API_URL_HERE/analyze` in `frontend/app.js` with your Invoke URL + `/analyze`.
+   - Create an S3 bucket, uncheck *Block all public access*, enable **Static website hosting** (`index.html`), and attach a public `s3:GetObject` bucket policy.
+   - Upload `frontend/index.html`, `frontend/styles.css`, and `frontend/app.js`.
+4. **Configure CORS on API Gateway**
+   - Set `Access-Control-Allow-Origin` to the exact S3 website URL (`http://...`, no trailing slash), `Access-Control-Allow-Methods` to `POST`, and `Access-Control-Allow-Headers` to `Content-Type`.
+
+## Security Notes
+
+- **No `innerHTML`:** `frontend/app.js` renders all dynamic content strictly via `.textContent` and `document.createElement`.
+- **Defanged URLs:** The backend defangs all returned URLs (`hxxp://`, `hxxps://`, `[.]`) so no clickable phishing link reaches the UI.
+- **Privacy-first logging:** `lambda_function.py` logs only `verdict` and `score` to CloudWatch Logs—never raw user inputs or full events.
+- **Input length cap:** Both frontend (`maxlength="2000"`) and backend (`MAX_INPUT_LENGTH = 2000`) enforce strict input limits.
 
 ## Limitations
 
-- **Heuristic-only detection:** FrostGuard uses deterministic URL/text heuristics rather than live threat-intelligence feeds, WHOIS age lookups, or sandboxed page rendering. Novel phishing domains with clean wording can score Low Risk, and unusual legitimate promo URLs (e.g., hyphenated HTTP discount sites) can be false-flagged as Suspicious.
-- **No public-suffix list:** Subdomain depth is approximated using non-`www` label count (`> 5` labels) rather than a full Public Suffix List, so multi-level ccTLD domains are handled conservatively.
-- **Not a security guarantee:** Results are advisory indicators; users should always verify offers directly on official apps or websites.
+- **Heuristics can miss scams or false-flag:** Rule-based detection without live WHOIS/threat feeds can miss clean-looking novel phishing links or flag legitimate hyphenated HTTP promo domains.
+- **S3 static site is HTTP only:** Amazon S3 static website endpoints serve over `http://` (the API Gateway call itself remains `https://`).
+- **Not a guarantee:** Results are advisory heuristics; always verify offers directly on official brand apps or websites.
+
+## Cost
+
+Built exclusively on **AWS Free Tier** services (Lambda, API Gateway HTTP API, S3 static hosting, default CloudWatch Logs) with zero external paid APIs or third-party dependencies.
 
 ## AI Tools Disclosure
 
-- **Antigravity** and **Claude chat** were used during planning, rule refinement, code scaffolding, and verification of the test suite.
+- **Antigravity:** Scaffolding and code generation.
+- **Claude by Anthropic:** Blueprint review, bug-finding, deploy guidance, and write-up help.
+- **All code was reviewed and tested by me.**
