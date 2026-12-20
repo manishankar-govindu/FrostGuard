@@ -1,5 +1,5 @@
-// Replace with your Amazon API Gateway HTTP API Invoke URL before uploading to S3.
-const API_URL = "http://localhost:4566/restapis/dps98cz6ck/prod/_user_request_/analyze";
+// Replace with your Amazon API Gateway Invoke URL before uploading to S3 (deploy_local injects this into a temp copy).
+const API_URL = "PASTE_API_URL_HERE/analyze";
 
 const form = document.getElementById("analyze-form");
 const inputEl = document.getElementById("scam-input");

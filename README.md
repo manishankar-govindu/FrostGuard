@@ -4,29 +4,47 @@
 
 **FrostGuard** is a lightweight, serverless web tool built for **AWS Winter Hacks 2026** that helps shoppers spot fake winter-sale links, phishing URLs, and scam gift-card messages before they click or pay. Paste any suspicious URL or message into a simple single-page UI, and the backend evaluates rule-based URL and text heuristics to return a risk verdict (`Low Risk`, `Suspicious`, or `Dangerous`), a `0–100` score, specific red flags, defanged URLs, and an actionable safety tip.
 
-**AWS Services Used:**
-- **AWS Lambda** (Python 3.12 stdlib heuristic engine)
-- **Amazon API Gateway (HTTP API)** (`POST /analyze` with CORS and throttling)
-- **Amazon S3 (Static Website Hosting)** (HTML/CSS/JS frontend)
-- **Amazon CloudWatch Logs (default)** (logs only anonymized `verdict` and `score`)
+## Deployment Status
 
-## Live Demo
+Real-AWS deployment was blocked by account verification (`SubscriptionRequiredException` on `lambda:CreateFunction`). The backend is deployed on **LocalStack 3.8.1 Community** (AWS open-source tooling) in `ap-south-1` using standard AWS CLI commands. The same Lambda zip works unchanged on real AWS.
 
-- **Web App:** `http://frostguard-winter-2026.s3-website.localhost.localstack.cloud:4566`
-- **API Endpoint:** `http://localhost:4566/restapis/dps98cz6ck/prod/_user_request_/analyze`
+## Local AWS Emulation (LocalStack)
+
+- **Local S3 Website (requires LocalStack running):** `http://frostguard-winter-2026.s3-website.localhost.localstack.cloud:4566`
+- **Local API Gateway Endpoint (stage `prod`):** `http://localhost:4566/restapis/<api-id>/prod/_user_request_/analyze`
 - **Demo Video:** `YOUTUBE_URL`
 
-> *Deployed using **LocalStack** (listed under AWS Open-Source Tools in Hackathon Section 4B) running real AWS Lambda, API Gateway, S3 static hosting, IAM, and CloudWatch Logs containers via the AWS CLI (`--endpoint-url http://localhost:4566`, region `ap-south-1`).*
+## Built With
+
+- **LocalStack 3.8.1 Community** & **Docker** (local AWS cloud emulation)
+- **AWS Lambda** (Python 3.12 stdlib heuristic engine)
+- **Amazon API Gateway (REST API v1, `AWS_PROXY`, stage `prod`)**
+- **Amazon S3 (Static Website Hosting)**
+- **Amazon CloudWatch Logs (default)**
+- **AWS IAM**
+- **HTML5 / CSS3 / Vanilla JavaScript**
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     Browser["Shopper Browser"] -->|"GET static assets"| S3["Amazon S3 (Static Website)"]
-    Browser -->|"POST /analyze (JSON)"| APIGW["Amazon API Gateway (HTTP API)"]
-    APIGW -->|"Proxy Event v2"| Lambda["AWS Lambda (Python 3.12)"]
+    Browser -->|"POST /prod/analyze (JSON)"| APIGW["Amazon API Gateway (REST API v1, AWS_PROXY, stage prod)"]
+    APIGW -->|"Proxy Event"| Lambda["AWS Lambda (Python 3.12)"]
     Lambda -->|"Verdict + Score only"| CW["Amazon CloudWatch Logs"]
 ```
+
+## Run It in 3 Commands
+
+```powershell
+docker compose up -d
+.\deploy_local.ps1          # or ./deploy_local.sh on Linux/macOS
+python smoke_test_live.py <api-url-printed-by-deploy_local>
+```
+
+**Open the site:** `http://frostguard-winter-2026.s3-website.localhost.localstack.cloud:4566`
+
+*(Note: `deploy_local.ps1` and `deploy_local.sh` inject the generated LocalStack API URL into a temporary copy of `frontend/app.js` when uploading to S3 so the committed `frontend/app.js` stays clean.)*
 
 ## How It Works
 
@@ -53,7 +71,9 @@ FrostGuard extracts URLs from messages (or parses bare/scheme URLs directly), no
 
 ## API Contract
 
-**Request:** `POST /analyze`
+Exposed via **Amazon API Gateway REST API (v1)** (`AWS_PROXY` integration, stage `prod`, `POST /analyze` + `OPTIONS` CORS):
+
+**Request:** `POST /prod/analyze`
 ```json
 {
   "input": "URGENT! You won a $250 Amazon gift card for Winter Fest. Redeem now: https://bit.ly/3xFakeGift",
@@ -88,9 +108,9 @@ Run local unit tests (stdlib only):
 python backend\test_local.py
 ```
 
-Run live endpoint smoke tests after deploying API Gateway:
+Run live endpoint smoke tests against LocalStack:
 ```powershell
-python smoke_test_live.py http://localhost:4566/restapis/dps98cz6ck/prod/_user_request_/analyze
+python smoke_test_live.py http://localhost:4566/restapis/<api-id>/prod/_user_request_/analyze
 ```
 
 | # | Input | Expected Verdict | Score |
@@ -101,22 +121,11 @@ python smoke_test_live.py http://localhost:4566/restapis/dps98cz6ck/prod/_user_r
 | 4 | `URGENT! You won a $250 Amazon gift card for Winter Fest. Redeem now: https://bit.ly/3xFakeGift` | `Dangerous` | 65 |
 | 5 | `http://winterdeals-outlet.com/offers` | `Suspicious` | 30 |
 
-## Deploy Steps
+## Deploy to Real AWS
 
-1. **Package & Deploy AWS Lambda**
-   - Run `.\build_zip.ps1` to generate `frostguard-lambda.zip` with `lambda_function.py`, `detector.py`, and `rules.py` at the zip root (excluding `test_local.py` and `__pycache__`).
-   - Create Lambda function `FrostGuardAnalyzer` (**Python 3.12**, `x86_64`), upload `frostguard-lambda.zip`, set Handler = `lambda_function.lambda_handler`, Timeout = `5s`, Memory = `128 MB`.
-2. **Create Amazon API Gateway (HTTP API)**
-   - Create an HTTP API integrated with `FrostGuardAnalyzer` (Payload format `2.0`).
-   - Add route `POST /analyze` (do **not** add an `OPTIONS` route).
-   - Under **$default** stage throttling, set **Rate: `5`** req/sec and **Burst: `10`**.
-   - Copy the Invoke URL (`http://localhost:4566/restapis/dps98cz6ck/prod/_user_request_`).
-3. **Host Frontend on Amazon S3**
-   - `frontend/app.js` uses `http://localhost:4566/restapis/dps98cz6ck/prod/_user_request_/analyze`.
-   - Create an S3 bucket, uncheck *Block all public access*, enable **Static website hosting** (`index.html`), and attach a public `s3:GetObject` bucket policy.
-   - Upload `frontend/index.html`, `frontend/styles.css`, and `frontend/app.js`.
-4. **Configure CORS on API Gateway**
-   - Set `Access-Control-Allow-Origin` to the exact S3 website URL (`http://...`, no trailing slash), `Access-Control-Allow-Methods` to `POST`, and `Access-Control-Allow-Headers` to `Content-Type`.
+1. Run `.\build_zip.ps1` and create Lambda `FrostGuardAnalyzer` (Python 3.12, handler `lambda_function.lambda_handler`, 5s, 128 MB) with `ALLOWED_ORIGIN` set to your S3 website URL.
+2. Create an API Gateway REST API (v1) `FrostGuardAPI` (`POST /analyze` `AWS_PROXY` + `OPTIONS` CORS), deploy stage `prod`, and set throttling (`rate 5`, `burst 10`).
+3. Create an S3 bucket with static website hosting (`index.html`), public `s3:GetObject` policy, and upload `frontend/` with the real `API_URL` in `app.js`.
 
 ## Security Notes
 
@@ -128,15 +137,20 @@ python smoke_test_live.py http://localhost:4566/restapis/dps98cz6ck/prod/_user_r
 ## Limitations
 
 - **Heuristics can miss scams or false-flag:** Rule-based detection without live WHOIS/threat feeds can miss clean-looking novel phishing links or flag legitimate hyphenated HTTP promo domains.
-- **S3 static site is HTTP only:** Amazon S3 static website endpoints serve over `http://` (the API Gateway call itself remains `https://`).
+- **S3 static site is HTTP only:** Amazon S3 static website endpoints serve over `http://`.
 - **Not a guarantee:** Results are advisory heuristics; always verify offers directly on official brand apps or websites.
 
 ## Cost
 
-Built exclusively on **AWS Free Tier** services (Lambda, API Gateway HTTP API, S3 static hosting, default CloudWatch Logs) with zero external paid APIs or third-party dependencies.
+Runs locally: $0. On real AWS it fits the Free Tier.
 
 ## AI Tools Disclosure
 
 - **Antigravity:** Scaffolding and code generation.
 - **Claude by Anthropic:** Blueprint review, bug-finding, deploy guidance, and write-up help.
+- **LocalStack & Docker:** Local AWS service emulation (`localstack/localstack:3.8.1`).
 - **All code was reviewed and tested by me.**
+
+## Organizer Confirmation
+
+`ORGANIZER_REPLY_SCREENSHOT_PLACEHOLDER`
