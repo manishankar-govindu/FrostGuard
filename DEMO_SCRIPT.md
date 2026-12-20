@@ -1,13 +1,11 @@
 # FrostGuard — Demo Video Script (< 2:50)
 
 ## Pre-Recording Checklist
-- [ ] Replace `PASTE_API_URL_HERE/analyze` in `frontend/app.js` with your deployed `API_URL` and re-upload `app.js` to S3.
-- [ ] Test the live S3 site (`LIVE_SITE_URL`) in a **private/incognito window** with all 3 sample buttons before recording.
-- [ ] Open browser tabs in order:
-  1. Live FrostGuard site on S3 (`LIVE_SITE_URL`)
-  2. AWS Lambda Console (`FrostGuardAnalyzer` code/config)
-  3. Amazon API Gateway Console (`FrostGuardAPI` routes, CORS, throttling)
-  4. Amazon S3 Console (static website hosting bucket)
+- [ ] Ensure Docker Desktop and the `frostguard-localstack` container are running.
+- [ ] Test the live S3 site (`http://frostguard-winter-2026.s3-website.localhost.localstack.cloud:4566`) in a **private/incognito window** with all 3 sample buttons before recording.
+- [ ] Open windows/tabs ready to show:
+  1. Live FrostGuard site on S3 (`http://frostguard-winter-2026.s3-website.localhost.localstack.cloud:4566`)
+  2. PowerShell terminal showing `docker ps` + `aws --endpoint-url http://localhost:4566` resources (`lambda`, `apigateway`, `s3`) and `smoke_test_live.py` passing
 - [ ] Set browser zoom to **125%** for crisp readability on video.
 - [ ] Close notifications/bookmarks bar and check mic audio.
 
@@ -16,12 +14,12 @@
 ## Timed Script (Total: 2:50)
 
 ### `0:00 – 0:20` | The Problem
-- **On-screen action:** Start on the live FrostGuard S3 page (`LIVE_SITE_URL`) showing the title and input box.
+- **On-screen action:** Start on the live FrostGuard S3 page (`http://frostguard-winter-2026.s3-website.localhost.localstack.cloud:4566`) showing the title and input box.
 - **Spoken line:** "Every winter sale season, shoppers get hit by fake flash-sale links, lookalike brand domains, and urgent gift-card scam messages on SMS and WhatsApp. Most people don't have time to inspect a URL before clicking—so I built FrostGuard, a fast, free, serverless scam checker on AWS."
 
-### `0:20 – 0:50` | AWS Architecture
-- **On-screen action:** Switch cleanly through the 3 AWS Console tabs: **S3** (static website hosting) → **API Gateway** (`POST /analyze` HTTP API, CORS, throttling 5/10) → **AWS Lambda** (`FrostGuardAnalyzer` Python 3.12 handler).
-- **Spoken line:** "FrostGuard runs 100% on the AWS Free Tier with zero external paid APIs. The static HTML, CSS, and JavaScript frontend is hosted on Amazon S3. Requests go through an Amazon API Gateway HTTP API with CORS and rate throttling into a Python 3.12 AWS Lambda function that evaluates URL and text heuristics using only Python's standard library."
+### `0:20 – 0:50` | AWS Architecture (LocalStack + AWS CLI)
+- **On-screen action:** Switch to PowerShell showing `frostguard-localstack` in `docker ps`, the deployed S3 static website, API Gateway `FrostGuardAPI`, and Python 3.12 Lambda `FrostGuardAnalyzer` (plus `smoke_test_live.py` passing).
+- **Spoken line:** "FrostGuard uses real AWS services deployed with the AWS CLI onto LocalStack, an official AWS open-source tool. The static HTML, CSS, and JavaScript frontend is hosted on Amazon S3. Requests go through Amazon API Gateway with CORS and rate throttling into a Python 3.12 AWS Lambda function that evaluates URL and text heuristics using only Python's standard library."
 
 ### `0:50 – 2:20` | Live Demo (3 Samples on S3)
 - **On-screen action:** Switch back to the live S3 tab.

@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import os
 
 from detector import analyze
 
@@ -13,10 +14,14 @@ ALLOWED_INPUT_TYPES = frozenset({"auto", "url", "message"})
 
 
 def _json_response(status_code: int, payload: dict[str, object]) -> dict[str, object]:
-    # CORS is configured in Amazon API Gateway; Lambda sets Content-Type only.
+    headers = {"Content-Type": "application/json"}
+    # On AWS HTTP API v2, CORS is handled by API Gateway; ALLOWED_ORIGIN is optional for REST API v1/LocalStack.
+    allowed_origin = os.environ.get("ALLOWED_ORIGIN", "").strip()
+    if allowed_origin:
+        headers["Access-Control-Allow-Origin"] = allowed_origin
     return {
         "statusCode": status_code,
-        "headers": {"Content-Type": "application/json"},
+        "headers": headers,
         "body": json.dumps(payload),
     }
 

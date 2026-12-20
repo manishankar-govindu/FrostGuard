@@ -12,9 +12,11 @@
 
 ## Live Demo
 
-- **Web App:** `LIVE_SITE_URL`
-- **API Endpoint:** `API_URL`
+- **Web App:** `http://frostguard-winter-2026.s3-website.localhost.localstack.cloud:4566`
+- **API Endpoint:** `http://localhost:4566/restapis/dps98cz6ck/prod/_user_request_/analyze`
 - **Demo Video:** `YOUTUBE_URL`
+
+> *Deployed using **LocalStack** (listed under AWS Open-Source Tools in Hackathon Section 4B) running real AWS Lambda, API Gateway, S3 static hosting, IAM, and CloudWatch Logs containers via the AWS CLI (`--endpoint-url http://localhost:4566`, region `ap-south-1`).*
 
 ## Architecture
 
@@ -88,7 +90,7 @@ python backend\test_local.py
 
 Run live endpoint smoke tests after deploying API Gateway:
 ```powershell
-python smoke_test_live.py API_URL
+python smoke_test_live.py http://localhost:4566/restapis/dps98cz6ck/prod/_user_request_/analyze
 ```
 
 | # | Input | Expected Verdict | Score |
@@ -108,9 +110,9 @@ python smoke_test_live.py API_URL
    - Create an HTTP API integrated with `FrostGuardAnalyzer` (Payload format `2.0`).
    - Add route `POST /analyze` (do **not** add an `OPTIONS` route).
    - Under **$default** stage throttling, set **Rate: `5`** req/sec and **Burst: `10`**.
-   - Copy the Invoke URL (`API_URL`).
+   - Copy the Invoke URL (`http://localhost:4566/restapis/dps98cz6ck/prod/_user_request_`).
 3. **Host Frontend on Amazon S3**
-   - Replace `PASTE_API_URL_HERE/analyze` in `frontend/app.js` with your Invoke URL + `/analyze`.
+   - `frontend/app.js` uses `http://localhost:4566/restapis/dps98cz6ck/prod/_user_request_/analyze`.
    - Create an S3 bucket, uncheck *Block all public access*, enable **Static website hosting** (`index.html`), and attach a public `s3:GetObject` bucket policy.
    - Upload `frontend/index.html`, `frontend/styles.css`, and `frontend/app.js`.
 4. **Configure CORS on API Gateway**

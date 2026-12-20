@@ -7,8 +7,8 @@
 Spot fake winter-sale links, phishing URLs, and gift-card scams before you click. Powered by zero-dependency Python heuristics on AWS Lambda, API Gateway, and Amazon S3.
 
 ## Links
-- **Live Site:** `LIVE_SITE_URL`
-- **API Endpoint:** `API_URL`
+- **Live Site:** `http://frostguard-winter-2026.s3-website.localhost.localstack.cloud:4566`
+- **API Endpoint:** `http://localhost:4566/restapis/dps98cz6ck/prod/_user_request_/analyze`
 - **Demo Video:** `YOUTUBE_URL`
 
 ## Description
@@ -19,9 +19,10 @@ FrostGuard solves this with an instant, zero-login scam triage tool built on ser
 By keeping the entire pipeline stateless, Free Tier compatible, and privacy-first — never logging raw user messages to Amazon CloudWatch Logs — FrostGuard gives everyday shoppers fast, safe clarity before they click or pay.
 
 ## Built With
+- **LocalStack (AWS Open-Source Cloud Emulator in Docker)**
 - Python 3.12 (standard library only)
 - AWS Lambda
-- Amazon API Gateway (HTTP API)
+- Amazon API Gateway
 - Amazon S3 (Static Website Hosting)
 - Amazon CloudWatch Logs
 - HTML5, CSS3, Vanilla JavaScript
